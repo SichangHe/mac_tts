@@ -3,6 +3,12 @@ on: [push, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  clean:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: scripts/clean-test
   build:
     runs-on: macos-26
     timeout-minutes: 60

@@ -47,7 +47,7 @@ func sentences(_ text: String, limit: Int = 200) -> [String] {
 /// Speak `text` into one 24 kHz mono waveform, like the server's `speak`.
 func synthesize(_ model: SpeechGenerationModel, _ text: String) async throws -> [Float] {
     var samples: [Float] = []
-    for (isChinese, run) in splitChinese(text) {
+    for (isChinese, run) in splitChinese(clean(text)) {
         for piece in sentences(run, limit: isChinese ? 80 : 200) {
             let audio = try await model.generate(
                 text: piece, voice: isChinese ? "zf_xiaobei" : "af_heart",
