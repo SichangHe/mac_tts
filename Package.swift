@@ -2,15 +2,15 @@
 import PackageDescription
 
 let package = Package(
-    name: "mac-tts",
+    name: "wtts",
     platforms: [.macOS(.v14)],
-    products: [.executable(name: "mac-tts", targets: ["mac-tts"])],
+    products: [.executable(name: "wtts", targets: ["wtts"])],
     dependencies: [
         .package(url: "https://github.com/Blaizzy/mlx-audio-swift.git", revision: "e0de9e79d69c24a1277982bb3d8fafc4da5ce035"),
     ],
     targets: [
         .executableTarget(
-            name: "mac-tts",
+            name: "wtts",
             dependencies: [
                 .product(name: "MLXAudioTTS", package: "mlx-audio-swift"),
                 .product(name: "MLXAudioCore", package: "mlx-audio-swift"),

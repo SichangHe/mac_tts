@@ -1,6 +1,6 @@
 #!/bin/sh
 # Speaks English, Mandarin, mixed, and long text; checks each WAV has audio and times the persistent `--lines` mode.
-# usage: scripts/e2e OUT_DIR MAC_TTS_BINARY
+# usage: scripts/e2e OUT_DIR WTTS_BINARY
 set -eu
 out=$1 bin=$2
 mkdir -p "$out"

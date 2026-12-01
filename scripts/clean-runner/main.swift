@@ -1,6 +1,6 @@
 import Foundation
 
-// Runs `Sources/mac-tts/Clean.swift` over the shared vectors; prints only failures.
+// Runs `Sources/wtts/Clean.swift` over the shared vectors; prints only failures.
 struct Vectors: Decodable {
     struct Case: Decodable { let `in`: String; let out: String }
     let cases: [Case]

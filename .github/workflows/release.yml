@@ -16,15 +16,15 @@ jobs:
       - name: build
         run: |
           scripts/build dist
-          strip dist/mac-tts
-          codesign --force --sign - dist/mac-tts
-          dist/mac-tts --help >/dev/null
-          lipo -info dist/mac-tts
-          tar -czf mac-tts-macos-arm64.tar.gz -C dist mac-tts mlx.metallib
-          shasum -a 256 mac-tts-macos-arm64.tar.gz > mac-tts-macos-arm64.tar.gz.sha256
+          strip dist/wtts
+          codesign --force --sign - dist/wtts
+          dist/wtts --help >/dev/null
+          lipo -info dist/wtts
+          tar -czf wtts-macos-arm64.tar.gz -C dist wtts mlx.metallib
+          shasum -a 256 wtts-macos-arm64.tar.gz > wtts-macos-arm64.tar.gz.sha256
       - name: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes \
-            mac-tts-macos-arm64.tar.gz mac-tts-macos-arm64.tar.gz.sha256
+            wtts-macos-arm64.tar.gz wtts-macos-arm64.tar.gz.sha256

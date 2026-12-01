@@ -3,5 +3,5 @@
 # usage: scripts/clean-test
 set -eu
 d=$(mktemp -d)
-swiftc -o "$d/clean-test" Sources/mac-tts/Clean.swift scripts/clean-runner/main.swift
+swiftc -o "$d/clean-test" Sources/wtts/Clean.swift scripts/clean-runner/main.swift
 "$d/clean-test" tests/clean-vectors.json

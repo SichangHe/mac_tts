@@ -4,8 +4,8 @@ import Foundation
 import MLXAudioTTS
 
 let usage = """
-    usage: mac-tts [-o FILE.wav] [TEXT...]   speak TEXT (or stdin) aloud, or write it to FILE.wav
-           mac-tts --lines DIR               keep the model loaded; each stdin line becomes DIR/N.wav, whose path is printed
+    usage: wtts [-o FILE.wav] [TEXT...]   speak TEXT (or stdin) aloud, or write it to FILE.wav
+           wtts --lines DIR               keep the model loaded; each stdin line becomes DIR/N.wav, whose path is printed
     Kokoro-82M on the GPU through MLX/Metal; English voice `af_heart`, Mandarin runs voice `zf_xiaobei`.
     """
 
@@ -59,12 +59,12 @@ func synthesize(_ model: SpeechGenerationModel, _ text: String) async throws -> 
 }
 
 func fail(_ msg: String) -> Never {
-    FileHandle.standardError.write(Data("mac-tts: \(msg)\n".utf8))
+    FileHandle.standardError.write(Data("wtts: \(msg)\n".utf8))
     exit(2)
 }
 
 @main
-struct MacTTS {
+struct WTTS {
     static func main() async {
         var args = Array(CommandLine.arguments.dropFirst())
         if args.first == "-h" || args.first == "--help" { print(usage); exit(0) }
@@ -92,7 +92,7 @@ struct MacTTS {
                 let text = args.isEmpty ? String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self) : args.joined(separator: " ")
                 let samples = try await synthesize(model, text)
                 guard !samples.isEmpty else { fail("no speech produced for this text") }
-                let file = out ?? FileManager.default.temporaryDirectory.appendingPathComponent("mac-tts-\(getpid()).wav")
+                let file = out ?? FileManager.default.temporaryDirectory.appendingPathComponent("wtts-\(getpid()).wav")
                 try AudioUtils.writeWavFile(samples: samples, sampleRate: model.sampleRate, fileURL: file)
                 if out == nil {
                     let player = try Process.run(URL(fileURLWithPath: "/usr/bin/afplay"), arguments: [file.path])
@@ -100,7 +100,7 @@ struct MacTTS {
                     try? FileManager.default.removeItem(at: file)
                 }
             }
-            // Skip C++ static destructors: mac_stt saw MLX's Metal teardown segfault at exit on macOS 15.
+            // Skip C++ static destructors: works-stt saw MLX's Metal teardown segfault at exit on macOS 15.
             fflush(stdout)
             _exit(0)
         } catch {
