@@ -159,8 +159,11 @@ func clean(_ text: String, _ cfg: CleanConfig = currentConfig()) -> String {
     t = sub("\\s*\(ellipsisMark)+(?![.…⋯])\\s*(?=[.,!?;:，。！？；：、])", t, "")
     t = sub("(?<=[.,!?;:，。！？；：、])\\s*\(ellipsisMark)+", t, "")
     t = sub("(?<=[\(han)])\\s*(?:[…⋯]|\\.{2,}|。{2,})+", t, cfg.ellipsisHan)
-    let closers = NSRegularExpression.escapedPattern(for: cfg.quotes + ")]）】")
-    t = sub("\\s*\(ellipsisMark)+(?=[\(closers)]*\\s*$)", t, cfg.ellipsisEnd)
+    // At the end of the text (closing quotes and brackets may follow): split those off, rewrite the ellipsis, put them back.
+    let closers = cfg.quotes + ")]）】"
+    var tail = ""
+    while let ch = t.last, ch.isWhitespace || closers.contains(ch) { tail = String(ch) + tail; t.removeLast() }
+    t = sub("\\s*\(ellipsisMark)+$", t, cfg.ellipsisEnd) + tail
     t = sub("\\s*\(ellipsisMark)+\\s*", t, cfg.ellipsis)
     for (symbol, word) in cfg.symbols {
         t = sub("\\s*" + NSRegularExpression.escapedPattern(for: symbol) + "\\s*", t, word)
