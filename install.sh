@@ -36,9 +36,10 @@ install -m 644 "$work/mlx.metallib" "$lib/mlx.metallib"
 printf '#!/bin/sh\nexec "%s/wtts" "$@"\n' "$lib" > "$prefix/bin/wtts"
 chmod 755 "$prefix/bin/wtts"
 # Old name, kept working; the old install directory is replaced.
-ln -sf wtts "$prefix/bin/mac-tts"
+# The old name is no longer provided; remove the symlink earlier installers made.
+[ -L "$prefix/bin/mac-tts" ] && rm "$prefix/bin/mac-tts"
 rm -rf "$prefix/lib/mac-tts"
-echo "installed $prefix/bin/wtts (and the old name mac-tts as a symlink)"
+echo "installed $prefix/bin/wtts"
 
 if [ "${WTTS_SKIP_SETUP:-}" != 1 ]; then
     echo "downloading the voice model and speaking a test sentence"

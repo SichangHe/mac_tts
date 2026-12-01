@@ -4,7 +4,7 @@
 Local text to speech on Apple Silicon Macs: the server's Kokoro-82M (`af_heart`, Mandarin runs `zf_xiaobei`) run on the GPU through MLX/Metal, via [mlx-audio-swift](https://github.com/Blaizzy/mlx-audio-swift).
 Counterpart of [Works STT](https://github.com/SichangHe/works-stt) (`wstt`).
 
-Formerly `mac-tts`: the installer keeps `mac-tts` as a symlink to `wtts` and removes the old `~/.local/lib/mac-tts`. Config file: `~/.config/wtts/config.toml` (optional; wtts never writes it, see "Text cleanup config"). Nothing else on disk besides the Hugging Face model cache.
+Formerly `mac-tts` (that command name is no longer installed): the installer removes the old `mac-tts` symlink and the old `~/.local/lib/mac-tts`. Config file: `~/.config/wtts/config.toml` (optional; wtts never writes it, see "Text cleanup config"). Nothing else on disk besides the Hugging Face model cache.
 
 Install (Apple Silicon, macOS 14+): `curl -fsSL https://raw.githubusercontent.com/SichangHe/works-tts/main/install.sh | sh`
 
