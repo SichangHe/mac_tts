@@ -16,7 +16,7 @@ Install (Apple Silicon, macOS 14+): `curl -fsSL https://raw.githubusercontent.co
 - test: `scripts/e2e out dist/wtts`, also run by CI on GitHub's macOS runners
 - design notes: `splitChinese` mirrors the server's `split_chinese`; Chinese runs use voice `zf_xiaobei`, others `af_heart`; the build script patches MLX for macOS 14's Metal 3.1 exactly as works-stt does
 - text cleanup: `Clean.swift` ports the server's `speech_clean.py` (numbers, `/` and `\`, Unicode punctuation, ellipses, quotes); `tests/clean-vectors.json` is the source of truth, copied to agent_managers `zulip-voice/speech-clean-vectors.json`; `scripts/clean-test` runs it (CI job `clean`)
-- `config.default.toml` is embedded into the binary by `scripts/gen-default` (writes the uncommitted `Sources/wtts/DefaultConfig.swift`; `scripts/build` and `scripts/clean-test` run it, so run it before a plain `swift build`); a copy lives in agent_managers as `zulip-voice/wtts-config.default.toml`, as do the user-config test files `tests/clean-user-*`
+- `config.default.toml` is embedded into the binary by `scripts/gen-default` (writes the committed `Sources/wtts/DefaultConfig.swift`; run it after editing `config.default.toml`; `scripts/build` and `scripts/clean-test` run it, CI fails if the committed file is stale; a plain `swift build` works as is); a copy lives in agent_managers as `zulip-voice/wtts-config.default.toml`, as do the user-config test files `tests/clean-user-*`
 
 ## Text cleanup config
 
