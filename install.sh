@@ -13,7 +13,7 @@ prefix=${WTTS_PREFIX:-$HOME/.local}
 asset=wtts-macos-arm64.tar.gz
 
 [ "$(uname -s)" = Darwin ] || { echo "wtts runs on macOS only" >&2; exit 1; }
-[ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] || { echo "wtts needs an Apple Silicon Mac" >&2; exit 1; }
+[ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] || { echo "wtts needs an Apple Silicon Mac" >&2; exit 1; }
 [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 14 ] || { echo "wtts needs macOS 14 or newer" >&2; exit 1; }
 
 if [ -n "${WTTS_VERSION:-}" ]; then base=https://github.com/$repo/releases/download/$WTTS_VERSION
