@@ -3,6 +3,7 @@
 # Output: DIST/wtts and DIST/mlx.metallib (MLX looks for `mlx.metallib` next to the binary).
 # usage: scripts/build DIST
 set -eu
+scripts/gen-default
 dist=$1
 mkdir -p "$dist"
 xcodebuild -downloadComponent MetalToolchain >/dev/null 2>&1 || true

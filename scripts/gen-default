@@ -1,0 +1,5 @@
+#!/bin/sh
+# Embeds config.default.toml into Sources/wtts/DefaultConfig.swift (generated, not committed).
+set -eu
+cd "$(dirname "$0")/.."
+{ printf 'let defaultConfigTOML = #"""\n'; cat config.default.toml; printf '"""#\n'; } > Sources/wtts/DefaultConfig.swift

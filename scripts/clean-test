@@ -3,5 +3,7 @@
 # usage: scripts/clean-test
 set -eu
 d=$(mktemp -d)
-swiftc -o "$d/clean-test" Sources/wtts/Clean.swift scripts/clean-runner/main.swift
+scripts/gen-default
+swiftc -o "$d/clean-test" Sources/wtts/Clean.swift Sources/wtts/Config.swift Sources/wtts/DefaultConfig.swift scripts/clean-runner/main.swift
 "$d/clean-test" tests/clean-vectors.json
+"$d/clean-test" tests/clean-user-vectors.json tests/clean-user-config.toml

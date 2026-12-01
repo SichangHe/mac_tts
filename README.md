@@ -4,7 +4,7 @@
 Local text to speech on Apple Silicon Macs: the server's Kokoro-82M (`af_heart`, Mandarin runs `zf_xiaobei`) run on the GPU through MLX/Metal, via [mlx-audio-swift](https://github.com/Blaizzy/mlx-audio-swift).
 Counterpart of [Works STT](https://github.com/SichangHe/works-stt) (`wstt`).
 
-Formerly `mac-tts`: the installer keeps `mac-tts` as a symlink to `wtts` and removes the old `~/.local/lib/mac-tts`. Config directory: `~/.config/wtts/` (reserved; wtts has no config file yet and writes nothing there). Nothing else on disk besides the Hugging Face model cache.
+Formerly `mac-tts`: the installer keeps `mac-tts` as a symlink to `wtts` and removes the old `~/.local/lib/mac-tts`. Config file: `~/.config/wtts/config.toml` (optional; wtts never writes it, see "Text cleanup config"). Nothing else on disk besides the Hugging Face model cache.
 
 Install (Apple Silicon, macOS 14+): `curl -fsSL https://raw.githubusercontent.com/SichangHe/works-tts/main/install.sh | sh`
 
@@ -15,4 +15,42 @@ Install (Apple Silicon, macOS 14+): `curl -fsSL https://raw.githubusercontent.co
 - build: `scripts/build dist` (xcodebuild; SwiftPM cannot compile MLX's Metal shaders); keep `mlx.metallib` next to the binary
 - test: `scripts/e2e out dist/wtts`, also run by CI on GitHub's macOS runners
 - design notes: `splitChinese` mirrors the server's `split_chinese`; Chinese runs use voice `zf_xiaobei`, others `af_heart`; the build script patches MLX for macOS 14's Metal 3.1 exactly as works-stt does
-- text cleanup: `Clean.swift` ports the server's `speech_clean.py` (numbers, `/` and `\`, Unicode punctuation, quotes); `tests/clean-vectors.json` is the source of truth, copied to agent_managers `zulip-voice/speech-clean-vectors.json`; `scripts/clean-test` runs it (CI job `clean`)
+- text cleanup: `Clean.swift` ports the server's `speech_clean.py` (numbers, `/` and `\`, Unicode punctuation, ellipses, quotes); `tests/clean-vectors.json` is the source of truth, copied to agent_managers `zulip-voice/speech-clean-vectors.json`; `scripts/clean-test` runs it (CI job `clean`)
+- `config.default.toml` is embedded into the binary by `scripts/gen-default` (writes the uncommitted `Sources/wtts/DefaultConfig.swift`; `scripts/build` and `scripts/clean-test` run it, so run it before a plain `swift build`); a copy lives in agent_managers as `zulip-voice/wtts-config.default.toml`, as do the user-config test files `tests/clean-user-*`
+
+## Text cleanup config
+
+Before speech, the text is cleaned (numbers spelled out, `/` and `\` read, Unicode punctuation, ellipses, quotes). Both wtts and the server's voice service (agent_managers `zulip-voice/speech_clean.py`) read the same files, so one dotfile `~/.config/wtts/config.toml` controls both (point `$WTTS_CONFIG` at another path to move it).
+
+- `config.default.toml` (this repo; built into wtts) holds the defaults and is the reference for every key. It is used alone when your file is missing.
+- Your `config.toml` is laid over it: a key you set replaces the default; `[clean.symbols]` entries add to or replace the default ones; `[[clean.replace]]` rules are added. Unset keys keep their defaults.
+- The file is checked on every cleanup (wtts `--lines` and the server included) and re-read when its modification time changes: no restart, no reinstall. A file that fails to parse is reported on stderr and ignored (defaults apply); a bad rule is skipped.
+- Supported TOML: comments, `[table]`, `[[array of tables]]`, one-line `key = value` with a `"basic"` string (escapes `\n \t \\ \" \uXXXX`), `'literal'` string, boolean, integer. No arrays, inline tables, or multi-line strings.
+
+Keys of `[clean]` (all strings):
+
+- `drop`: characters removed. `space`: characters turned into a space. `quotes`: quotation marks removed (apostrophes inside words stay).
+- `dash`: replacement for em/en dashes (`—`, `–`, `―`); `dash_han` beside Chinese characters; `range` for an en dash between digits (`1–5`).
+- `ellipsis`: replacement for an ellipsis (`…`, `⋯`, or two or more dots that are not part of a word, number, or path) mid-sentence; `ellipsis_end` at the end of the text (closing quotes and brackets may follow); `ellipsis_han` after Chinese characters (`……`, `......`, `。。。`). An ellipsis next to other punctuation is dropped (`Really…?` is `Really?`). It is never read as dots.
+- `[clean.symbols]`: `"symbol" = "words"`; each occurrence (spaces around it dropped) becomes the words, longest symbol first.
+- `[[clean.replace]]`: `literal = "text"` or `regex = "pattern"`, plus `with = "replacement"`. Run first, in file order, on the raw text. In a regex replacement `$1` is group 1 and `$$` a dollar sign. wtts uses ICU regex and the server uses Python `re`: stay with the common subset (classes, groups, `* + ? {n,m}`, `|`, lookahead).
+
+Example `~/.config/wtts/config.toml`:
+
+```toml
+[clean]
+ellipsis = " "          # no pause at all for a mid-sentence ellipsis
+ellipsis_end = "."
+
+[clean.symbols]
+"=>" = " implies "
+"~>" = " leads to "
+
+[[clean.replace]]
+literal = "AMH"
+with = "A M H"
+
+[[clean.replace]]
+regex = "v(\\d+)\\.x"
+with = "version $1 point x"
+```

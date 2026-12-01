@@ -89,19 +89,19 @@ func spellNumbers(_ text: String) -> String {
     }
 }
 
-/// Invisible characters dropped, Unicode spaces and bullets to spaces, fullwidth digits and letters to ASCII.
-func mapChars(_ text: String) -> String {
-    let blank = Set("•‣◦▪▫●○■□★☆✓✔✗✘·《》〈〉【】〔〕".unicodeScalars)
+/// Config-dropped characters removed, config spaces and bullets to spaces, fullwidth digits and letters to ASCII.
+func mapChars(_ text: String, _ cfg: CleanConfig) -> String {
+    let drop = Set(cfg.drop.unicodeScalars), blank = Set(cfg.space.unicodeScalars)
     var out = ""
     for u in text.unicodeScalars {
+        if drop.contains(u) { continue }
+        if blank.contains(u) { out += " "; continue }
         switch u.value {
-        case 0x200b, 0x200c, 0x200d, 0x2060, 0xfeff, 0xad: break
-        case 0xa0, 0x2000...0x200a, 0x202f, 0x205f, 0x3000: out += " "
         case 0xff10...0xff19, 0xff21...0xff3a, 0xff41...0xff5a: out.unicodeScalars.append(Unicode.Scalar(u.value - 0xfee0)!)
         case 0xff05: out += "%"
         case 0xff0e: out += "."
         case 0x2010, 0x2011, 0x2012: out += "-"
-        default: if blank.contains(u) { out += " " } else { out.unicodeScalars.append(u) }
+        default: out.unicodeScalars.append(u)
         }
     }
     return out
@@ -120,25 +120,50 @@ func spellSlashes(_ text: String) -> String {
 }
 
 /// Quotation marks dropped (they become noise or a long pause in Kokoro), apostrophes inside words kept, whitespace collapsed.
-func stripQuotes(_ text: String) -> String {
-    let quotes = NSRegularExpression.escapedPattern(for: "\"“”„‟‘’‚‛'`´«»‹›「」『』﹁﹂＂＇〝〞〟")
+func stripQuotes(_ text: String, _ cfg: CleanConfig) -> String {
+    let quotes = NSRegularExpression.escapedPattern(for: cfg.quotes)
     var t = sub(#"(?<=[A-Za-z])['’](?=[A-Za-z])"#, text, "\u{0}")
-    t = sub("[\(quotes)]", t, "")
+    if !cfg.quotes.isEmpty { t = sub("[\(quotes)]", t, "") }
     t = sub(#"\s+"#, t.replacingOccurrences(of: "\u{0}", with: "'"), " ")
     return t.trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
+/// An ellipsis: `…`, `⋯`, or dots that are not part of a word, number, or path; also `...` after a letter,
+/// `..` after a letter or digit before a space or the end, and `...` after a digit before a space or the end ("3... 2... 1...").
+let ellipsisMark = #"(?:[…⋯]|(?<![\w./\\])\.{2,}(?![\w./\\])|(?<=[A-Za-z])\.{3,}|(?<=[A-Za-z0-9])\.{2}(?=\s|$)|(?<=[0-9])\.{3,}(?=\s|$))"#
+
+/// `template` with `$1` replaced by group 1 of the match, `$$` by a dollar sign.
+func expand(_ template: String, _ m: Hit) -> String {
+    var out = "", it = template.makeIterator()
+    while let c = it.next() {
+        guard c == "$" else { out.append(c); continue }
+        guard let d = it.next() else { out.append(c); break }
+        if d == "$" { out.append("$") }
+        else if d.isASCII, let n = d.wholeNumberValue, n < m.m.numberOfRanges { out += m.g(n) }
+        else { out.append(c); out.append(d) }
+    }
+    return out
+}
+
 /// The text to speak for `text`; same rules, same order as `clean` in the server's `speech_clean.py`.
-func clean(_ text: String) -> String {
-    var t = mapChars(text)
-    t = sub(#"(?<=[0-9])\s*[–‒]\s*(?=[0-9])"#, t, " to ")
-    t = sub("(?<=[\(han)])\\s*[—–―]+\\s*|\\s*[—–―]+\\s*(?=[\(han)])", t, "，")
-    t = sub(#"\s*[—–―]+\s*"#, t, ", ")
-    t = sub("(?<=[\(han)])\\s*[…⋯]+", t, "。")
-    t = sub(#"(?:[…⋯]|(?<![\w./\\])\.{2,}(?![\w./\\])|(?<=[A-Za-z])\.{3,})+\s*$"#, t, ".")
-    t = sub(#"\s*(?:[…⋯]|(?<![\w./\\])\.{2,}(?![\w./\\])|(?<=[A-Za-z])\.{3,})+\s*"#, t, ", ")
-    t = sub(#"\s*(?:[→⇒➜➔➡⟶⟹]|->|=>)\s*"#, t, " to ")
-    t = sub(#"\s*[←⇐⟵]\s*"#, t, " from ")
-    t = sub(#"\s*[↔⇔]\s*"#, t, " and ")
-    return stripQuotes(spellNumbers(spellSlashes(t)))
+func clean(_ text: String, _ cfg: CleanConfig = currentConfig()) -> String {
+    var t = text
+    for r in cfg.replace {
+        if r.regex { t = sub(r.find, t) { expand(r.with, $0) } } else { t = t.replacingOccurrences(of: r.find, with: r.with) }
+    }
+    t = mapChars(t, cfg)
+    t = sub(#"(?<=[0-9])\s*[–‒]\s*(?=[0-9])"#, t, cfg.range)
+    t = sub("(?<=[\(han)])\\s*[—–―]+\\s*|\\s*[—–―]+\\s*(?=[\(han)])", t, cfg.dashHan)
+    t = sub(#"\s*[—–―]+\s*"#, t, cfg.dash)
+    // An ellipsis next to other punctuation is dropped: "Really…?" is "Really?".
+    t = sub("\\s*\(ellipsisMark)+(?![.…⋯])\\s*(?=[.,!?;:，。！？；：、])", t, "")
+    t = sub("(?<=[.,!?;:，。！？；：、])\\s*\(ellipsisMark)+", t, "")
+    t = sub("(?<=[\(han)])\\s*(?:[…⋯]|\\.{2,}|。{2,})+", t, cfg.ellipsisHan)
+    let closers = NSRegularExpression.escapedPattern(for: cfg.quotes + ")]）】")
+    t = sub("\\s*\(ellipsisMark)+(?=[\(closers)]*\\s*$)", t, cfg.ellipsisEnd)
+    t = sub("\\s*\(ellipsisMark)+\\s*", t, cfg.ellipsis)
+    for (symbol, word) in cfg.symbols {
+        t = sub("\\s*" + NSRegularExpression.escapedPattern(for: symbol) + "\\s*", t, word)
+    }
+    return stripQuotes(spellNumbers(spellSlashes(t)), cfg)
 }
