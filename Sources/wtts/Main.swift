@@ -45,16 +45,23 @@ func sentences(_ text: String, limit: Int = 200) -> [String] {
 
 // 🧑 "use pretty much the same thing as the server currently uses"
 /// Speak `text` into one 24 kHz mono waveform, like the server's `speak`.
-func synthesize(_ model: SpeechGenerationModel, _ text: String) async throws -> [Float] {
+func synthesize(_ model: SpeechGenerationModel, _ raw: String) async throws -> [Float] {
+    let (text, paragraph) = splitParagraphMark(raw)
+    let pauses = currentConfig()
     var samples: [Float] = []
+    var gapMs = 0  // silence owed after the last sentence: [pauses] question_ms after a question
+    func silence(_ ms: Int) { samples += [Float](repeating: 0, count: model.sampleRate * ms / 1000) }
     for (isChinese, run) in splitChinese(clean(text)) {
         for piece in sentences(run, limit: isChinese ? 80 : 200) {
+            silence(gapMs)
             let audio = try await model.generate(
                 text: piece, voice: isChinese ? "zf_xiaobei" : "af_heart",
                 refAudio: nil, refText: nil, language: nil)
             samples += audio.asArray(Float.self)
+            gapMs = endsWithQuestion(piece) ? pauses.questionMs : 0
         }
     }
+    if !samples.isEmpty { silence(paragraph ? max(gapMs, pauses.paragraphMs) : gapMs) }  // a question that ends a paragraph gets the longer gap, not both
     return samples
 }
 

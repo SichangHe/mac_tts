@@ -95,6 +95,8 @@ func parseTOML(_ text: String) throws -> TOMLDoc {
 
 struct CleanConfig {
     var drop = "", space = "", quotes = ""
+    /// Silence in milliseconds after a sentence ending in a question mark, and after a paragraph or bullet (`[pauses]`).
+    var questionMs = 1500, paragraphMs = 800
     var dash = ", ", dashHan = "，", range = " to ", ellipsis = ", ", ellipsisEnd = ".", ellipsisHan = "。"
     /// Symbol and its replacement, longest symbol first.
     var symbols: [(String, String)] = []
@@ -119,6 +121,9 @@ func buildConfig(_ docs: [TOMLDoc]) -> CleanConfig {
         str("ellipsis") { c.ellipsis = $0 }
         str("ellipsis_end") { c.ellipsisEnd = $0 }
         str("ellipsis_han") { c.ellipsisHan = $0 }
+        let p = doc.tables["pauses"] ?? [:]
+        if let v = p["question_ms"] as? Int, v >= 0 { c.questionMs = v }
+        if let v = p["paragraph_ms"] as? Int, v >= 0 { c.paragraphMs = v }
         for (k, v) in doc.tables["clean.symbols"] ?? [:] { if let w = v as? String { symbols[k] = w } }
         for r in doc.arrays["clean.replace"] ?? [] {
             guard let with = r["with"] as? String else { warn("config: [[clean.replace]] needs `with`; skipped"); continue }
@@ -131,6 +136,26 @@ func buildConfig(_ docs: [TOMLDoc]) -> CleanConfig {
     }
     c.symbols = symbols.sorted { $0.key.count != $1.key.count ? $0.key.count > $1.key.count : $0.key < $1.key }.map { ($0.key, $0.value) }
     return c
+}
+
+/// Marks the end of a paragraph or bullet at the end of a text: callers (nvim_zulip, the server's relay) append it to the last chunk of each block,
+/// since a `--lines` line cannot hold a newline. U+2029 PARAGRAPH SEPARATOR.
+let paragraphMark: Character = "\u{2029}"
+
+/// `text` without trailing paragraph marks (and spaces around them), and whether there were any.
+func splitParagraphMark(_ text: String) -> (text: String, paragraph: Bool) {
+    var t = Substring(text), found = false
+    while let last = t.last, last == paragraphMark || last.isWhitespace {
+        if last == paragraphMark { found = true }
+        t = t.dropLast()
+    }
+    return (found ? String(t) : text, found)
+}
+
+/// Whether the sentence `text` ends with a question mark (closing brackets and quotes may follow).
+func endsWithQuestion(_ text: String) -> Bool {
+    let t = text.trimmingCharacters(in: CharacterSet(charactersIn: ")]）】\"'”’」』»›").union(.whitespacesAndNewlines))
+    return t.hasSuffix("?") || t.hasSuffix("？")
 }
 
 func configPath() -> String {

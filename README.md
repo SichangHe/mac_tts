@@ -32,6 +32,11 @@ Keys of `[clean]` (all strings):
 - `drop`: characters removed. `space`: characters turned into a space. `quotes`: quotation marks removed (apostrophes inside words stay).
 - `dash`: replacement for em/en dashes (`—`, `–`, `―`); `dash_han` beside Chinese characters; `range` for an en dash between digits (`1–5`).
 - `ellipsis`: replacement for an ellipsis (`…`, `⋯`, or two or more dots that are not part of a word, number, or path) mid-sentence; `ellipsis_end` at the end of the text (closing quotes and brackets may follow); `ellipsis_han` after Chinese characters (`……`, `......`, `。。。`). An ellipsis next to other punctuation is dropped (`Really…?` is `Really?`). It is never read as dots.
+Keys of `[pauses]` (whole numbers, milliseconds; silence added to the audio so the listener has room to think):
+
+- `question_ms` (default 1500): after each sentence ending in a question mark (`?` or `？`, closing brackets and quotes may follow).
+- `paragraph_ms` (default 800): after a paragraph or bullet. The caller marks its end by putting U+2029 at the end of the text (a `--lines` line cannot hold a newline); nvim_zulip and the server's relay do. A question that ends the paragraph gets the longer of the two, not the sum. Tests: `tests/pause-vectors.json`.
+
 - `[clean.symbols]`: `"symbol" = "words"`; each occurrence (spaces around it dropped) becomes the words, longest symbol first.
 - `[[clean.replace]]`: `literal = "text"` or `regex = "pattern"`, plus `with = "replacement"`. Run first, in file order, on the raw text. In a regex replacement `$1` is group 1 and `$$` a dollar sign. wtts uses ICU regex and the server uses Python `re`: stay with the common subset (classes, groups, `* + ? {n,m}`, `|`, lookahead).
 

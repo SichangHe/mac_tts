@@ -20,6 +20,19 @@ func check(_ got: String, _ want: String, _ label: String) {
 }
 for c in vectors.cases { check(clean(c.in, cfg), c.out, c.in) }
 
+struct PauseCase: Decodable { let `in`: String; let text: String; let paragraph: Bool; let question: Bool }
+struct PauseVectors: Decodable { let cases: [PauseCase] }
+if CommandLine.arguments.count == 2 {
+    let file = URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent().appendingPathComponent("pause-vectors.json")
+    for c in try JSONDecoder().decode(PauseVectors.self, from: Data(contentsOf: file)).cases {
+        let (text, paragraph) = splitParagraphMark(c.in)
+        check(text, c.text, "pause text of " + c.in)
+        check(String(paragraph), String(c.paragraph), "pause paragraph of " + c.in)
+        check(String(endsWithQuestion(c.text)), String(c.question), "pause question of " + c.in)
+    }
+}
+check("\(cfg.questionMs)/\(cfg.paragraphMs)", CommandLine.arguments.count == 2 ? "1500/800" : "700/0", "pause defaults and overlay")
+
 if CommandLine.arguments.count == 2 {
     let path = NSTemporaryDirectory() + "wtts-reload-\(getpid()).toml"
     defer { try? FileManager.default.removeItem(atPath: path) }
