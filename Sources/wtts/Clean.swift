@@ -67,25 +67,58 @@ func zhInt(_ n0: UInt64) -> String {
     return out
 }
 
-/// Numbers written as digits, spelled out: Chinese reading next to Chinese text, else English words for decimals and percents.
-func spellNumbers(_ text: String) -> String {
-    let number = #"(?<![A-Za-z0-9_.:/])([-−]?)([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]+))?(%?)(?![A-Za-z0-9_%]|[.:][0-9])"#
+let enTeens = ["ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+let enTens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+
+/// English reading of a non-negative integer (63 -> sixty-three, 1005 -> one thousand five); `digits` read one by one from 10^15 up.
+func enInt(_ digits: String) -> String {
+    guard digits.count < 16, let n = UInt64(digits) else { return digits.map { enDigits[Int(String($0))!] }.joined(separator: " ") }
+    func below1000(_ n: Int) -> String {
+        var parts: [String] = []
+        if n >= 100 { parts.append(enDigits[n / 100] + " hundred") }
+        let r = n % 100
+        if r >= 20 { parts.append(enTens[r / 10] + (r % 10 > 0 ? "-" + enDigits[r % 10] : "")) }
+        else if r >= 10 { parts.append(enTeens[r - 10]) }
+        else if r > 0 || n == 0 { parts.append(enDigits[r]) }
+        return parts.joined(separator: " ")
+    }
+    let scales = ["", " thousand", " million", " billion", " trillion"]
+    var parts: [String] = [], rest = n, k = 0
+    repeat {
+        let g = Int(rest % 1000)
+        if g > 0 || n == 0 { parts.insert(below1000(g) + scales[k], at: 0) }
+        rest /= 1000; k += 1
+    } while rest > 0
+    return parts.joined(separator: " ")
+}
+
+/// Numbers written as digits, spelled out: Chinese reading next to Chinese text, else English words for decimals, percents and numbers with a `[clean.units]` unit.
+/// A number inside a version, IP, time or identifier is left alone; so is plain integer.
+/// A one-letter unit (`s`, `x`) must touch the number; `1990s` and `the 80s` are not seconds.
+func spellNumbers(_ text: String, _ units: [String: String]) -> String {
+    func alt(_ keys: [String]) -> String { keys.sorted { $0.count != $1.count ? $0.count > $1.count : $0 < $1 }.map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|") }
+    let spaced = alt(units.keys.filter { $0.count > 1 }), glued = alt(units.keys.filter { $0.count == 1 })
+    let number = #"(?<![A-Za-z0-9_.:/])([-−]?)([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]+))?(?:(%)|[ ]?("# + (spaced.isEmpty ? "(?!)" : spaced) + #")|("# + (glued.isEmpty ? "(?!)" : glued) + #"))?(?![A-Za-z0-9_%]|[.:][0-9])"#
     return sub(number, text) { m in
-        let sign = m.g(1), whole = m.g(2), frac = m.g(3), pct = m.g(4)
+        let sign = m.g(1), whole = m.g(2), frac = m.g(3), pct = m.g(4), unit = m.g(5) + m.g(6)
         let trim = CharacterSet.whitespacesAndNewlines
         let before = m.before.trimmingCharacters(in: trim).last, after = m.after.trimmingCharacters(in: trim).first
         let wholeDigits = whole.replacingOccurrences(of: ",", with: "")
         func zh(_ s: String) -> String { String(s.map { zhDigits[Int(String($0))!] }) }
-        if isCJK(before) || isCJK(after) {
+        let chinese = isCJK(before) || isCJK(after)
+        if !unit.isEmpty && (chinese || (unit == "s" && frac.isEmpty && wholeDigits.count >= 4) || (unit == "s" && m.before.trimmingCharacters(in: trim).range(of: #"\bthe$"#, options: .regularExpression) != nil)) { return m.g(0) }
+        if chinese {
             let body: String
             if wholeDigits.count > 16 { body = zh(wholeDigits) }
             else if after == "年" && frac.isEmpty && whole.count == 4 { body = zh(whole) }
             else { body = zhInt(UInt64(wholeDigits)!) + (frac.isEmpty ? "" : "点" + zh(frac)) }
             return (sign.isEmpty ? "" : "负") + (pct.isEmpty ? body : "百分之" + body)
         }
-        if frac.isEmpty && pct.isEmpty { return m.g(0) }
-        let body = whole + (frac.isEmpty ? "" : " point " + frac.map { enDigits[Int(String($0))!] }.joined(separator: " "))
-        return (sign.isEmpty ? "" : "minus ") + body + (pct.isEmpty ? "" : " percent")
+        if frac.isEmpty && pct.isEmpty && unit.isEmpty { return m.g(0) }
+        let body = enInt(wholeDigits) + (frac.isEmpty ? "" : " point " + frac.map { enDigits[Int(String($0))!] }.joined(separator: " "))
+        let forms = (units[unit] ?? "").split(separator: "|", omittingEmptySubsequences: false)
+        let words = !pct.isEmpty ? "percent" : unit.isEmpty ? "" : String(wholeDigits == "1" && frac.isEmpty ? forms.first! : forms.last!)
+        return (sign.isEmpty ? "" : "minus ") + body + (words.isEmpty ? "" : " " + words)
     }
 }
 
@@ -168,5 +201,5 @@ func clean(_ text: String, _ cfg: CleanConfig = currentConfig()) -> String {
     for (symbol, word) in cfg.symbols {
         t = sub("\\s*" + NSRegularExpression.escapedPattern(for: symbol) + "\\s*", t, word)
     }
-    return stripQuotes(spellNumbers(spellSlashes(t)), cfg)
+    return stripQuotes(spellNumbers(spellSlashes(t), cfg.units), cfg)
 }

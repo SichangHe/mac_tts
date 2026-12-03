@@ -30,12 +30,14 @@ func splitChinese(_ text: String) -> [(Bool, String)] {
 
 /// `text` cut at sentence ends (then commas, then spaces) into pieces of at most `limit` characters:
 /// Kokoro takes at most 510 phoneme tokens per call, and the server's pipeline splits long text the same way.
+/// A `.` ends a sentence only before whitespace or the end, so versions (`0.12.1`), IPs and `v2.0` stay whole.
 func sentences(_ text: String, limit: Int = 200) -> [String] {
     var out: [String] = [], cur = ""
     func flush() { let t = cur.trimmingCharacters(in: .whitespacesAndNewlines); if !t.isEmpty { out.append(t) }; cur = "" }
-    for ch in text {
+    let chars = Array(text)
+    for (i, ch) in chars.enumerated() {
         cur.append(ch)
-        if ".!?;。！？；\n".contains(ch) { flush() }
+        if ".!?;。！？；\n".contains(ch) && (ch != "." || chars.dropFirst(i + 1).first?.isWhitespace != false) { flush() }
         else if cur.count >= limit, ",，、 ".contains(ch) { flush() }
         else if cur.count >= limit * 2 { flush() }
     }

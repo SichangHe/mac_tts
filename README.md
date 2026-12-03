@@ -20,7 +20,7 @@ Install (Apple Silicon, macOS 14+): `curl -fsSL https://raw.githubusercontent.co
 
 ## Text cleanup config
 
-Before speech, the text is cleaned (numbers spelled out, `/` and `\` read, Unicode punctuation, ellipses, quotes). Both wtts and the server's voice service (agent_managers `zulip-voice/speech_clean.py`) read the same files, so one dotfile `~/.config/wtts/config.toml` controls both (point `$WTTS_CONFIG` at another path to move it).
+Before speech, the text is cleaned (numbers spelled out, `vs` read `versus`, `/` and `\` read, Unicode punctuation, ellipses, quotes). Both wtts and the server's voice service (agent_managers `zulip-voice/speech_clean.py`) read the same files, so one dotfile `~/.config/wtts/config.toml` controls both (point `$WTTS_CONFIG` at another path to move it).
 
 - `config.default.toml` (this repo; built into wtts) holds the defaults and is the reference for every key. It is used alone when your file is missing.
 - Your `config.toml` is laid over it: a key you set replaces the default; `[clean.symbols]` entries add to or replace the default ones; `[[clean.replace]]` rules are added. Unset keys keep their defaults.
@@ -38,6 +38,7 @@ Keys of `[pauses]` (whole numbers, milliseconds; silence added to the audio so t
 - `paragraph_ms` (default 800): after a paragraph or bullet. The caller marks its end by putting U+2029 at the end of the text (a `--lines` line cannot hold a newline); nvim_zulip and the server's relay do. A question that ends the paragraph gets the longer of the two, not the sum. Tests: `tests/pause-vectors.json`.
 
 - `[clean.symbols]`: `"symbol" = "words"`; each occurrence (spaces around it dropped) becomes the words, longest symbol first.
+- `[clean.units]`: `unit = "words"` for a unit written right after a number (`FPS`, `ms`, `s`, `GB`, `x`...), `"singular|plural"` when they differ. "68.4 FPS" is read "sixty-eight point four frames per second"; the number is spelled as words (decimals digit by digit after `point`). A one-letter unit must touch the number (`5s`). Plain integers, versions, IPs, dates and times stay as they are.
 - `[[clean.replace]]`: `literal = "text"` or `regex = "pattern"`, plus `with = "replacement"`. Run first, in file order, on the raw text. In a regex replacement `$1` is group 1 and `$$` a dollar sign. wtts uses ICU regex and the server uses Python `re`: stay with the common subset (classes, groups, `* + ? {n,m}`, `|`, lookahead).
 
 Example `~/.config/wtts/config.toml`:

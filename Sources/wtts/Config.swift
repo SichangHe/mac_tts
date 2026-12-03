@@ -100,6 +100,8 @@ struct CleanConfig {
     var dash = ", ", dashHan = "，", range = " to ", ellipsis = ", ", ellipsisEnd = ".", ellipsisHan = "。"
     /// Symbol and its replacement, longest symbol first.
     var symbols: [(String, String)] = []
+    /// Unit written after a number and its words, `singular|plural` when they differ (`[clean.units]`).
+    var units: [String: String] = [:]
     var replace: [(regex: Bool, find: String, with: String)] = []
 }
 
@@ -125,6 +127,7 @@ func buildConfig(_ docs: [TOMLDoc]) -> CleanConfig {
         if let v = p["question_ms"] as? Int, v >= 0 { c.questionMs = v }
         if let v = p["paragraph_ms"] as? Int, v >= 0 { c.paragraphMs = v }
         for (k, v) in doc.tables["clean.symbols"] ?? [:] { if let w = v as? String { symbols[k] = w } }
+        for (k, v) in doc.tables["clean.units"] ?? [:] { if let w = v as? String { c.units[k] = w } }
         for r in doc.arrays["clean.replace"] ?? [] {
             guard let with = r["with"] as? String else { warn("config: [[clean.replace]] needs `with`; skipped"); continue }
             if let f = r["literal"] as? String { c.replace.append((false, f, with)) }
