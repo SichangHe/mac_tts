@@ -20,7 +20,7 @@ Install (Apple Silicon, macOS 14+): `curl -fsSL https://raw.githubusercontent.co
 
 ## Text cleanup config
 
-Before speech, the text is cleaned (numbers spelled out, `vs` read `versus`, `/` and `\` read, Unicode punctuation, ellipses, quotes). Both wtts and the server's voice service (agent_managers `zulip-voice/speech_clean.py`) read the same files, so one dotfile `~/.config/wtts/config.toml` controls both (point `$WTTS_CONFIG` at another path to move it).
+Before speech, the text is cleaned (numbers spelled out, `vs` read `versus`, quoted text read `quote ... unquote` (block quotes `quote: ... unquote`), `/` and `\` read, Unicode punctuation, ellipses, quotes). Both wtts and the server's voice service (agent_managers `zulip-voice/speech_clean.py`) read the same files, so one dotfile `~/.config/wtts/config.toml` controls both (point `$WTTS_CONFIG` at another path to move it).
 
 - `config.default.toml` (this repo; built into wtts) holds the defaults and is the reference for every key. It is used alone when your file is missing.
 - Your `config.toml` is laid over it: a key you set replaces the default; `[clean.symbols]` entries add to or replace the default ones; `[[clean.replace]]` rules are added. Unset keys keep their defaults.
