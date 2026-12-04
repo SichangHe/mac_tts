@@ -92,10 +92,34 @@ func enInt(_ digits: String) -> String {
     return parts.joined(separator: " ")
 }
 
+/// English words of the digits `num` (commas allowed, optional fraction): "63.75" is "sixty-three point seven five".
+func enWords(_ num: String) -> String {
+    let parts = num.replacingOccurrences(of: ",", with: "").split(separator: ".", omittingEmptySubsequences: false)
+    return enInt(String(parts[0])) + (parts.count > 1 ? " point " + parts[1].map { enDigits[Int(String($0))!] }.joined(separator: " ") : "")
+}
+
+/// Dimensions ("14x14px", "3 × 3") read "N by M unit"; a number glued to letters that are no unit ("16abc") gets a space, so the engine never reads a digit-letter blob.
+/// Left alone: units, ordinals (1st), hex (0x1F), and letters followed by a digit (2026-12-01T10:00).
+func splitGlued(_ text: String, _ units: [String: String]) -> String {
+    let spaced = units.keys.filter { $0.count > 1 }.sorted { $0.count != $1.count ? $0.count > $1.count : $0 < $1 }.map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|")
+    let num = #"[0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?"#
+    let t = sub(#"(?<![A-Za-z0-9_.:/])("# + num + #")[ ]?[x×X][ ]?("# + num + #")(?:[ ]?("# + (spaced.isEmpty ? "(?!)" : spaced) + #"))?(?![A-Za-z0-9_])"#, text) { m in
+        if m.g(0).hasPrefix("0x") { return m.g(0) }
+        let unit = m.g(3)
+        return enWords(m.g(1)) + " by " + enWords(m.g(2)) + (unit.isEmpty ? "" : " " + String((units[unit] ?? "").split(separator: "|").last ?? ""))
+    }
+    return sub(#"(?<![A-Za-z0-9_.:/])([0-9]+(?:[.,][0-9]+)*)([A-Za-z]+)(?![A-Za-z0-9_])"#, t) { m in
+        let n = m.g(1), letters = m.g(2)
+        if units[letters] != nil || ["st", "nd", "rd", "th"].contains(letters.lowercased()) || (n == "0" && "xX".contains(letters.first!)) { return m.g(0) }
+        return n + " " + letters
+    }
+}
+
 /// Numbers written as digits, spelled out: Chinese reading next to Chinese text, else English words for decimals, percents and numbers with a `[clean.units]` unit.
 /// A number inside a version, IP, time or identifier is left alone; so is plain integer.
 /// A one-letter unit (`s`, `x`) must touch the number; `1990s` and `the 80s` are not seconds.
-func spellNumbers(_ text: String, _ units: [String: String]) -> String {
+func spellNumbers(_ raw: String, _ units: [String: String]) -> String {
+    let text = splitGlued(raw, units)
     func alt(_ keys: [String]) -> String { keys.sorted { $0.count != $1.count ? $0.count > $1.count : $0 < $1 }.map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|") }
     let spaced = alt(units.keys.filter { $0.count > 1 }), glued = alt(units.keys.filter { $0.count == 1 })
     let number = #"(?<![A-Za-z0-9_.:/])([-−]?)([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]+))?(?:(%)|[ ]?("# + (spaced.isEmpty ? "(?!)" : spaced) + #")|("# + (glued.isEmpty ? "(?!)" : glued) + #"))?(?![A-Za-z0-9_%]|[.:][0-9])"#
