@@ -24,6 +24,23 @@ ellipsis_han = "。"      # after Chinese characters (……, ......, 。。。)
 
 # Symbols read as words: each becomes the word, spaces around it dropped.
 [clean.symbols]
+"Δ" = " delta "
+"δ" = " delta "
+"α" = " alpha "
+"β" = " beta "
+"γ" = " gamma "
+"Γ" = " gamma "
+"ε" = " epsilon "
+"θ" = " theta "
+"λ" = " lambda "
+"μ" = " mu "
+"π" = " pi "
+"σ" = " sigma "
+"Σ" = " sigma "
+"τ" = " tau "
+"φ" = " phi "
+"ω" = " omega "
+"Ω" = " omega "
 "→" = " to "
 "⇒" = " to "
 "➜" = " to "
@@ -73,6 +90,28 @@ with = "quote $1 unquote"
 [[clean.replace]]
 regex = '(?<![A-Za-z0-9])‘(.+?)’(?![A-Za-z])'
 with = "quote $1 unquote"
+
+# Powers and scientific notation: "1×10^-5", "1x10^-5", "1e-5" are read "1 times ten to the minus 5"; "2^10" is "2 to the 10".
+[[clean.replace]]
+regex = '(?<=\d)\s*[x×*]\s*(?=10\s*\^)'
+with = " times "
+
+[[clean.replace]]
+regex = '\^\s*[-−](?=\d)'
+with = " to the minus "
+
+[[clean.replace]]
+regex = '\^\s*\+?(?=\d)'
+with = " to the "
+
+[[clean.replace]]
+regex = '(?<=\d)[eE][-−](?=\d+\b)'
+with = " times ten to the minus "
+
+# The color difference ΔE00 (CIEDE2000) is "delta E 2000"; other Greek letters are read by name ([clean.symbols]).
+[[clean.replace]]
+regex = 'ΔE00\b'
+with = "delta E 2000"
 
 # "A vs. B" is "A versus B" (the abbreviation's period is not a sentence end).
 [[clean.replace]]
